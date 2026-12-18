@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "lucide-react": "^1.94.0",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
