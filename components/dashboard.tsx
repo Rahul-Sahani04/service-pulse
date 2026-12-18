@@ -98,8 +98,9 @@ export function Dashboard() {
                 : error ? "Snapshot dates unavailable" : "Snapshot dates pending"}
             </p>
           </div>
-          <div className="dashboard-filters">
-            <label className="filter-field service-filter">
+          <DateRangeFilter bounds={lastMeta?.datasetRange} range={selectedRange} appliedPreset={datePreset}
+            onChange={(preset, range) => writeDashboardFilters({ dates: { preset, range } })}>
+            <label className="filter-field">
               <span>Service</span>
               <span className="select-shell">
                 <Filter size={16} className="select-leading" aria-hidden="true" />
@@ -110,9 +111,7 @@ export function Dashboard() {
                 <ChevronDown size={15} className="select-chevron" aria-hidden="true" />
               </span>
             </label>
-            <DateRangeFilter bounds={lastMeta?.datasetRange} range={selectedRange} appliedPreset={datePreset}
-              onChange={(preset, range) => writeDashboardFilters({ dates: { preset, range } })} />
-          </div>
+          </DateRangeFilter>
         </div>
 
         <p className="sr-only" role="status" aria-atomic="true">

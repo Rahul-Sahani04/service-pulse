@@ -1,16 +1,17 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import type { DatePreset } from "../lib/dashboard-filters";
 import { countDays, dateRangeError, trailingDateRange } from "../lib/dates";
 import type { DateRange } from "../lib/types";
 import { formatRange } from "./format";
 
-export function DateRangeFilter({ bounds, range, appliedPreset, onChange }: {
+export function DateRangeFilter({ bounds, range, appliedPreset, onChange, children }: {
   bounds: DateRange | undefined;
   range: DateRange | undefined;
   appliedPreset: DatePreset;
   onChange: (preset: DatePreset, range: DateRange | null) => void;
+  children?: ReactNode;
 }) {
   const selection = `${appliedPreset}:${range?.start ?? ""}:${range?.end ?? ""}`;
   const [editor, setEditor] = useState<{ selection: string; draft: DateRange; error: string | null }>();
@@ -43,7 +44,8 @@ export function DateRangeFilter({ bounds, range, appliedPreset, onChange }: {
   }
 
   return (
-    <form className="date-filter" onSubmit={applyCustom} noValidate>
+    <form className="dashboard-filters" aria-label="Dashboard filters" onSubmit={applyCustom} noValidate>
+      {children}
       <label className="filter-field">
         <span>Date range</span>
         <span className="select-shell">
