@@ -27,6 +27,6 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "engines": {
-    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+    "node": "24.x"
   }
 }

@@ -4,7 +4,7 @@ ServicePulse is a read-only dashboard for reviewing a historical service-usage s
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. Node.js 22.13+ within the 22.x line also works.
+Use Node.js 24.x and npm.
 
 ```sh
 npm ci && npm run dev
