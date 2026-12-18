@@ -2,6 +2,16 @@
 
 ServicePulse is a read-only dashboard for reviewing a historical service-usage snapshot. It highlights deterioration, compares requests, weighted error rate, and recorded spend, and shows where data quality affects those comparisons.
 
+## Screenshots
+
+### Service overview
+
+![ServicePulse service overview](screenshots/ServicePulse-Service-Overview.png)
+
+### Service overview with filters
+
+![ServicePulse service overview with filters applied](screenshots/ServicePulse-Service-Overview-With-Filters.png)
+
 ## Run locally
 
 Use Node.js 24.x and npm.
