@@ -18,6 +18,7 @@ Open ServicePulse at `http://localhost:3000`. For a production run on a Node hos
 - Last 7 days and Last 14 days end on the latest date in the dataset. All 30 days restores the full snapshot. Custom range accepts inclusive dates within the snapshot. The service and date filters apply to the trend, headline metrics, table, insights, and data-quality details.
 - Headline metrics use up to seven calendar days ending on the selected end date. A comparison requires an equally long preceding period within the selection. With fewer than 14 selected days, changes are unavailable. The weighted error rate divides observed errors by observed requests. Its change is measured in percentage points. Requests and recorded spend use relative percent changes.
 - Table search matches partial service names and regions, ignoring capitalization. It filters the displayed rows after the service and date filters are applied. Dashboard metrics and insights use the selected service and dates.
+- The dashboard URL carries the selected service, applied dates, and table search. Copy the URL to share the same view or refresh to resume it. Back and Forward restore service and date selections. Typing in the table search updates the current history entry.
 
 ## Usage API
 

@@ -1,37 +1,45 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { CalendarDays, ChevronDown } from "lucide-react";
+import type { DatePreset } from "../lib/dashboard-filters";
 import { countDays, dateRangeError, trailingDateRange } from "../lib/dates";
 import type { DateRange } from "../lib/types";
 import { formatRange } from "./format";
 
-type Preset = "all" | "7" | "14" | "custom";
-
-export function DateRangeFilter({ bounds, range, onChange }: {
+export function DateRangeFilter({ bounds, range, appliedPreset, onChange }: {
   bounds: DateRange | undefined;
-  range: DateRange | null;
-  onChange: (range: DateRange | null) => void;
+  range: DateRange | undefined;
+  appliedPreset: DatePreset;
+  onChange: (preset: DatePreset, range: DateRange | null) => void;
 }) {
-  const [preset, setPreset] = useState<Preset>("all");
-  const [draft, setDraft] = useState<DateRange>({ start: "", end: "" });
-  const [error, setError] = useState<string | null>(null);
-  function selectPreset(value: Preset) {
+  const selection = `${appliedPreset}:${range?.start ?? ""}:${range?.end ?? ""}`;
+  const [editor, setEditor] = useState<{ selection: string; draft: DateRange; error: string | null }>();
+  const activeEditor = editor?.selection === selection ? editor : undefined;
+  if (editor && !activeEditor) setEditor(undefined);
+  const preset = activeEditor ? "custom" : appliedPreset;
+  const draft = activeEditor?.draft ?? range ?? bounds;
+  const error = activeEditor?.error;
+
+  function selectPreset(value: DatePreset) {
     if (!bounds) return;
-    setPreset(value);
-    setError(null);
     if (value === "custom") {
-      setDraft(range ?? bounds);
+      setEditor({ selection, draft: range ?? bounds, error: null });
     } else {
-      onChange(value === "all" ? null : trailingDateRange(bounds, Number(value)));
+      setEditor(undefined);
+      onChange(value, value === "all" ? null : trailingDateRange(bounds, Number(value)));
     }
   }
 
   function applyCustom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!bounds) return;
+    if (!bounds || !draft || preset !== "custom") return;
     const validationError = dateRangeError(draft, bounds);
-    setError(validationError);
-    if (!validationError) onChange(draft);
+    if (validationError) {
+      setEditor({ selection, draft, error: validationError });
+    } else {
+      setEditor(undefined);
+      onChange("custom", draft);
+    }
   }
 
   return (
@@ -40,7 +48,7 @@ export function DateRangeFilter({ bounds, range, onChange }: {
         <span>Date range</span>
         <span className="select-shell">
           <CalendarDays size={16} className="select-leading" aria-hidden="true" />
-          <select value={preset} onChange={(event) => selectPreset(event.target.value as Preset)} disabled={!bounds}>
+          <select value={preset} onChange={(event) => selectPreset(event.target.value as DatePreset)} disabled={!bounds}>
             <option value="7">Last 7 days</option>
             <option value="14">Last 14 days</option>
             <option value="all">{bounds ? `All ${countDays(bounds)} days` : "Full snapshot"}</option>
@@ -49,7 +57,7 @@ export function DateRangeFilter({ bounds, range, onChange }: {
           <ChevronDown size={15} className="select-chevron" aria-hidden="true" />
         </span>
       </label>
-      {preset === "custom" && bounds ? (
+      {preset === "custom" && bounds && draft ? (
         <fieldset className="custom-range" aria-describedby="custom-range-help">
           <legend className="sr-only">Custom dates</legend>
           <div className="custom-range-fields">
@@ -57,13 +65,13 @@ export function DateRangeFilter({ bounds, range, onChange }: {
               <span>From</span>
               <input type="date" name="from" required min={bounds.start} max={bounds.end} value={draft.start}
                 aria-invalid={error ? true : undefined} aria-describedby={error ? "custom-range-error" : undefined}
-                onChange={(event) => { setDraft({ ...draft, start: event.target.value }); setError(null); }} />
+                onChange={(event) => setEditor({ selection, draft: { ...draft, start: event.target.value }, error: null })} />
             </label>
             <label className="filter-field">
               <span>To</span>
               <input type="date" name="to" required min={bounds.start} max={bounds.end} value={draft.end}
                 aria-invalid={error ? true : undefined} aria-describedby={error ? "custom-range-error" : undefined}
-                onChange={(event) => { setDraft({ ...draft, end: event.target.value }); setError(null); }} />
+                onChange={(event) => setEditor({ selection, draft: { ...draft, end: event.target.value }, error: null })} />
             </label>
             <button className="action" type="submit">Apply range</button>
           </div>

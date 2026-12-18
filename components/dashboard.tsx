@@ -1,9 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, AlertCircle, CalendarDays, ChevronDown, Filter, LoaderCircle, RotateCcw, Server } from "lucide-react";
-import type { DateRange, UsageResponse } from "../lib/types";
+import { getDashboardSearch, readDashboardFilters, subscribeToDashboardUrl, writeDashboardFilters } from "../lib/dashboard-filters";
+import type { UsageResponse } from "../lib/types";
 import { AttentionPanel } from "./attention-panel";
 import { DateRangeFilter } from "./date-range-filter";
 import { formatRange } from "./format";
@@ -17,65 +18,63 @@ const UsageChart = dynamic(() => import("./usage-chart").then((module) => module
   loading: () => <div className="panel chart-placeholder" role="status">Loading daily trend…</div>,
 });
 
-interface UsageQuery {
-  service: string;
-  range: DateRange | null;
-}
+const getServerSearch = () => null;
 
 type Result =
-  | { query: UsageQuery; data: UsageResponse; error?: never }
-  | { query: UsageQuery; data?: never; error: string };
+  | { request: string; data: UsageResponse; error?: never; invalidFilters?: never }
+  | { request: string; data?: never; error: string; invalidFilters?: boolean };
 
 export function Dashboard() {
-  const [query, setQuery] = useState<UsageQuery>({ service: "all", range: null });
+  const search = useSyncExternalStore(subscribeToDashboardUrl, getDashboardSearch, getServerSearch);
+  const { usageQuery, service, range, datePreset, tableSearch } = readDashboardFilters(search ?? "");
+  const ready = search !== null;
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result>();
   const [lastMeta, setLastMeta] = useState<UsageResponse["meta"]>();
   const [chartMetric, setChartMetric] = useState<Metric>("errorRatePct");
-  const [tableSearch, setTableSearch] = useState("");
   const serviceSelect = useRef<HTMLSelectElement>(null);
-  const current = result?.query === query ? result : undefined;
+  const request = `${attempt}:${usageQuery}`;
+  const current = result?.request === request ? result : undefined;
   const data = current?.data;
   const error = current?.error;
   const loading = !current;
 
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
 
     async function loadUsage() {
       try {
-        const search = new URLSearchParams({ service: query.service });
-        if (query.range) {
-          search.set("from", query.range.start);
-          search.set("to", query.range.end);
+        const url = usageQuery ? `/api/usage?${usageQuery}` : "/api/usage";
+        const response = await fetch(url, { signal: controller.signal });
+        if (response.status === 400) {
+          const { error }: { error: string } = await response.json();
+          if (!controller.signal.aborted) setResult({ request, error, invalidFilters: true });
+          return;
         }
-        const response = await fetch(`/api/usage?${search}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`Request failed (HTTP ${response.status}).`);
         const report: UsageResponse = await response.json();
         if (controller.signal.aborted) return;
         setLastMeta(report.meta);
-        setResult({ query, data: report });
+        setResult({ request, data: report });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setResult({ query, error: error instanceof Error ? error.message : "The request failed." });
+        setResult({ request, error: error instanceof Error ? error.message : "The request failed." });
       }
     }
 
     void loadUsage();
     return () => controller.abort();
-  }, [query]);
+  }, [ready, request, usageQuery]);
 
-  function selectService(service: string, focusFilter = false) {
-    if (service === query.service) return;
+  function selectService(nextService: string, focusFilter = false) {
+    if (nextService === service) return;
     if (focusFilter) serviceSelect.current?.focus();
-    setQuery((current) => ({ ...current, service }));
+    writeDashboardFilters({ service: nextService });
   }
 
-  function selectRange(range: DateRange | null) {
-    setQuery((current) => current.range?.start === range?.start && current.range?.end === range?.end
-      ? current : { ...current, range });
-  }
-
-  const selectedRange = query.range ?? lastMeta?.datasetRange;
+  const selectedRange = data ? { start: data.meta.startDate, end: data.meta.endDate }
+    : range ?? (datePreset === "all" ? lastMeta?.datasetRange : undefined);
   return (
     <>
       <a className="skip-link" href="#dashboard">Skip to dashboard</a>
@@ -104,14 +103,15 @@ export function Dashboard() {
               <span>Service</span>
               <span className="select-shell">
                 <Filter size={16} className="select-leading" aria-hidden="true" />
-                <select ref={serviceSelect} value={query.service} onChange={(event) => selectService(event.target.value)} disabled={!lastMeta}>
+                <select ref={serviceSelect} value={service} onChange={(event) => selectService(event.target.value)} disabled={!lastMeta}>
                   <option value="all">All services</option>
                   {lastMeta?.services.map((service) => <option key={service} value={service}>{service}</option>)}
                 </select>
                 <ChevronDown size={15} className="select-chevron" aria-hidden="true" />
               </span>
             </label>
-            <DateRangeFilter bounds={lastMeta?.datasetRange} range={query.range} onChange={selectRange} />
+            <DateRangeFilter bounds={lastMeta?.datasetRange} range={selectedRange} appliedPreset={datePreset}
+              onChange={(preset, range) => writeDashboardFilters({ dates: { preset, range } })} />
           </div>
         </div>
 
@@ -125,8 +125,11 @@ export function Dashboard() {
             <div className="panel state-panel" role="alert">
               <AlertCircle aria-hidden="true" size={23} />
               <div><h2>Couldn’t load usage</h2><p>{error}</p></div>
-              <button className="action" onClick={() => setQuery((current) => ({ ...current }))}>
-                <RotateCcw size={15} aria-hidden="true" /> Retry
+              <button className="action" onClick={() => {
+                if (current?.invalidFilters) writeDashboardFilters({ service: "all", dates: { preset: "all", range: null }, tableSearch: "" }, true);
+                else setAttempt((previous) => previous + 1);
+              }}>
+                <RotateCcw size={15} aria-hidden="true" /> {current?.invalidFilters ? "Reset filters" : "Retry"}
               </button>
             </div>
           ) : null}
@@ -134,7 +137,7 @@ export function Dashboard() {
             <div className="panel state-panel">
               <Server aria-hidden="true" size={23} />
               <div><h2>No usage records</h2><p>There are no usable records for this selection.</p></div>
-              {query.service !== "all" ? <button className="action" onClick={() => selectService("all", true)}>Show all services</button> : null}
+              {service !== "all" ? <button className="action" onClick={() => selectService("all", true)}>Show all services</button> : null}
             </div>
           ) : null}
           {data ? (
@@ -144,7 +147,8 @@ export function Dashboard() {
               <Metrics summary={data.summary} recent={data.meta.recentWindow} previous={data.meta.previousWindow} />
               <UsageChart data={data.daily} meta={data.meta} chosenMetric={chartMetric} onMetricChange={setChartMetric} />
               <ServiceTable rows={data.serviceBreakdown} issues={data.quality.issues} recent={data.meta.recentWindow}
-                previous={data.meta.previousWindow} search={tableSearch} onSearch={setTableSearch}
+                previous={data.meta.previousWindow} search={tableSearch}
+                onSearch={(tableSearch) => writeDashboardFilters({ tableSearch }, true)}
                 onSelect={(service) => selectService(service, true)} selectedService={data.meta.selectedService} />
             </>
           ) : null}
