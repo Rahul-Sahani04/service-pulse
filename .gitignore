@@ -7,6 +7,8 @@ logs
 npm-debug.log*
 
 # Build output
+.next/
+next-env.d.ts
 dist/
 build/
 *.tsbuildinfo
@@ -15,6 +17,9 @@ build/
 .env
 .env.*
 !.env.example
+.aws/
+*.pem
+*.key
 
 # Coverage
 coverage/
@@ -28,5 +33,6 @@ coverage/
 .DS_Store
 Thumbs.db   
 
-.agents
-.claude
+.agents/
+.claude/
+.codex/
